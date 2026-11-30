@@ -1,7 +1,6 @@
 package it.polimi.nsds.spark.streaming.wordcount;
 
 import java.util.Arrays;
-
 import it.polimi.nsds.spark.common.Consts;
 import org.apache.spark.api.java.function.FlatMapFunction;
 import org.apache.spark.sql.Dataset;
@@ -11,8 +10,11 @@ import org.apache.spark.sql.SparkSession;
 import org.apache.spark.sql.streaming.StreamingQuery;
 import org.apache.spark.sql.streaming.StreamingQueryException;
 
+
 public class StructuredStreamingWordCount {
     public static void main(String[] args) throws Exception {
+
+        // initialization
         final String master = args.length > 0 ? args[0] : Consts.MASTER_ADDR_DEFAULT;
         final String socketHost = args.length > 1 ? args[1] : Consts.SOCKET_HOST_DEFAULT;
         final int socketPort = args.length > 2 ? Integer.parseInt(args[2]) : Consts.SOCKET_PORT_DEFAULT;
@@ -23,6 +25,7 @@ public class StructuredStreamingWordCount {
                 .appName("StructuredStreamingWordCount")
                 .getOrCreate();
         spark.sparkContext().setLogLevel("ERROR");
+
 
         // Create DataFrame representing the stream of input lines from connection to localhost:9999
         final Dataset<Row> lines = spark
@@ -42,6 +45,7 @@ public class StructuredStreamingWordCount {
         // Generate running word count
         final Dataset<Row> wordCounts = words.groupBy("value").count();
 
+
         // Start running the query that prints the running counts to the console
         // There are three types of output
         // 1. Complete: outputs the entire result table
@@ -54,6 +58,8 @@ public class StructuredStreamingWordCount {
                 .format("console")
                 .start();
 
+
+
         try {
             query.awaitTermination();
         } catch (final StreamingQueryException e) {
@@ -62,5 +68,4 @@ public class StructuredStreamingWordCount {
 
         spark.close();
     }
-
 }

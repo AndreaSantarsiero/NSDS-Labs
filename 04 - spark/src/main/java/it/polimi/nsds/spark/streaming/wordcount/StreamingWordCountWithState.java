@@ -3,7 +3,6 @@ package it.polimi.nsds.spark.streaming.wordcount;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-
 import it.polimi.nsds.spark.common.Consts;
 import org.apache.spark.SparkConf;
 import org.apache.spark.api.java.JavaPairRDD;
@@ -14,11 +13,13 @@ import org.apache.spark.streaming.State;
 import org.apache.spark.streaming.StateSpec;
 import org.apache.spark.streaming.api.java.JavaMapWithStateDStream;
 import org.apache.spark.streaming.api.java.JavaStreamingContext;
-
 import scala.Tuple2;
+
 
 public class StreamingWordCountWithState {
     public static void main(String[] args) {
+
+        // initialization
         final String master = args.length > 0 ? args[0] : Consts.MASTER_ADDR_DEFAULT;
         final String socketHost = args.length > 1 ? args[1] : Consts.SOCKET_HOST_DEFAULT;
         final int socketPort = args.length > 2 ? Integer.parseInt(args[2]) : Consts.SOCKET_PORT_DEFAULT;
@@ -29,6 +30,7 @@ public class StreamingWordCountWithState {
 
         // Checkpoint directory where the state is stored
         sc.checkpoint("/tmp/");
+
 
         final Function3<String, Optional<Integer>, State<Integer>, Tuple2<String, Integer>> mapFunction = //
                 (word, count, state) -> {
@@ -52,6 +54,7 @@ public class StreamingWordCountWithState {
                 .forEach(System.out::println)
         );
 
+
         sc.start();
         try {
             sc.awaitTermination();
@@ -60,5 +63,4 @@ public class StreamingWordCountWithState {
         }
         sc.close();
     }
-
 }
