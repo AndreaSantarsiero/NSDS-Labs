@@ -6,12 +6,11 @@ import org.apache.spark.sql.SparkSession;
 import org.apache.spark.sql.types.DataTypes;
 import org.apache.spark.sql.types.StructField;
 import org.apache.spark.sql.types.StructType;
-
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-
 import static org.apache.spark.sql.functions.*;
+
 
 /**
  * Bank example
@@ -32,6 +31,8 @@ public class Bank {
     private static final boolean useCache = true;
 
     public static void main(String[] args) throws IOException {
+
+        // initialization
         final String master = args.length > 0 ? args[0] : "local[4]";
         final String filePath = args.length > 1 ? args[1] : "./";
         final String appName = useCache ? "BankWithCache" : "BankNoCache";
@@ -43,12 +44,16 @@ public class Bank {
                 .getOrCreate();
         spark.sparkContext().setLogLevel("ERROR");
 
+
+        // data structures
         final List<StructField> mySchemaFields = new ArrayList<>();
         mySchemaFields.add(DataTypes.createStructField("person", DataTypes.StringType, true));
         mySchemaFields.add(DataTypes.createStructField("account", DataTypes.StringType, true));
         mySchemaFields.add(DataTypes.createStructField("amount", DataTypes.IntegerType, true));
         final StructType mySchema = DataTypes.createStructType(mySchemaFields);
 
+
+        // data sets
         final Dataset<Row> deposits = spark
                 .read()
                 .option("header", "false")
@@ -64,29 +69,66 @@ public class Bank {
                 .csv(filePath + "files/bank/withdrawals.csv");
 
         // Used in two different queries
-        if (useCache) {
-            withdrawals.cache();
-        }
+        if (useCache) withdrawals.cache();
+
+
 
         // Q1. Total amount of withdrawals for each person
         System.out.println("Total amount of withdrawals for each person");
+        final Dataset<Row> q1 = withdrawals
+                .groupBy(withdrawals.col("person"))
+                .sum("amount");
 
-        // TODO
+        if (useCache) q1.cache();
+        q1.show();
+
 
         // Q2. Person with the maximum total amount of withdrawals
         System.out.println("Person with the maximum total amount of withdrawals");
+        final Dataset<Row> maxTotal = q1.agg(max("totalWithdrawals").as("totalWithdrawals"));
+        final Dataset<Row> q2 = q1.join(maxTotal, "totalWithdrawals");
 
-        // TODO
+        if (useCache) q2.cache();
+        q2.show();
+
 
         // Q3 Accounts with negative balance
         System.out.println("Accounts with negative balance");
+        final Dataset<Row> q3 = deposits
+                .union(withdrawals.select(
+                        col("person"),
+                        col("account"),
+                        col("amount").multiply(-1).as("amount")
+                ))
+                .groupBy(col("account"))
+                .agg(
+                        sum("amount").as("balance")
+                )
+                .filter(col("balance").lt(0));
 
-        // TODO
+        if  (useCache) q3.cache();
+        q3.show();
+
 
         // Q4 Accounts in descending order of balance
         System.out.println("Accounts in descending order of balance");
 
-        // TODO
+        final Dataset<Row> q4 = deposits
+                .union(withdrawals.select(
+                        col("person"),
+                        col("account"),
+                        col("amount").multiply(-1).as("amount")
+                ))
+                .groupBy(col("account"))
+                .agg(
+                        sum("amount").as("balance")
+                )
+                .orderBy(col("balance").desc());
+
+        if (useCache) q4.cache();
+        q4.show();
+
+
 
         spark.close();
     }
