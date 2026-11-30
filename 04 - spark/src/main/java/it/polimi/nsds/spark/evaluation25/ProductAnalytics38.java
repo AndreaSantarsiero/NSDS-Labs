@@ -6,6 +6,8 @@ package it.polimi.nsds.spark.evaluation25;
  */
 
 import org.apache.spark.sql.*;
+import org.apache.spark.sql.streaming.StreamingQuery;
+import org.apache.spark.sql.streaming.StreamingQueryException;
 import org.apache.spark.sql.types.DataTypes;
 import org.apache.spark.sql.types.StructField;
 import org.apache.spark.sql.types.StructType;
@@ -18,6 +20,8 @@ import static org.apache.spark.sql.functions.*;
 public class ProductAnalytics38 {
 
     public static void main(String[] args) throws Exception {
+
+        // initialization
         SparkSession spark = SparkSession.builder()
                 .master("local[8]")
                 .appName("ProductAnalytics")
@@ -26,16 +30,16 @@ public class ProductAnalytics38 {
         spark.sparkContext().setLogLevel("ERROR");
 
 
-        // define data structures
+        // data structures
         final List<StructField> productsFields = new ArrayList<>();
-        productsFields.add(DataTypes.createStructField("id", DataTypes.StringType, false));
-        productsFields.add(DataTypes.createStructField("category", DataTypes.StringType, false));
-        productsFields.add(DataTypes.createStructField("price", DataTypes.DoubleType, false));
+        productsFields.add(DataTypes.createStructField("ProductID", DataTypes.StringType, false));
+        productsFields.add(DataTypes.createStructField("Category", DataTypes.StringType, false));
+        productsFields.add(DataTypes.createStructField("Price", DataTypes.DoubleType, false));
         final StructType productsSchema = DataTypes.createStructType(productsFields);
 
         final List<StructField> historicalPurchasesFields = new ArrayList<>();
-        historicalPurchasesFields.add(DataTypes.createStructField("id", DataTypes.StringType, false));
-        historicalPurchasesFields.add(DataTypes.createStructField("quantity", DataTypes.IntegerType, false));
+        historicalPurchasesFields.add(DataTypes.createStructField("ProductID", DataTypes.StringType, false));
+        historicalPurchasesFields.add(DataTypes.createStructField("Quantity", DataTypes.IntegerType, false));
         final StructType historicalPurchasesSchema = DataTypes.createStructType(historicalPurchasesFields);
 
 
@@ -79,28 +83,85 @@ public class ProductAnalytics38 {
         // ==========================================
         // Q1: Top 5 most purchased products
         // ==========================================
-        Dataset<Row> topProducts = null;
+        Dataset<Row> topProducts = historicalPurchases
+                .groupBy(col("ProductID"))
+                .agg(sum("Quantity").as("totalQuantity"))
+                .orderBy(desc("totalQuantity"))
+                .limit(5);
+
+        topProducts.cache();
+        topProducts.show();
 
 
 
         // ==========================================
         // Q2: Revenue per (Category, TopProduct)
         // ==========================================
-        Dataset<Row> revenue = null;
+        Dataset<Row> revenue = topProducts
+                .join(products, "ProductID")
+                .select(
+                        col("Category"),
+                        col("ProductID"),
+                        col("Price").multiply(col("totalQuantity")).as("totalRevenue")
+                );
+
+        revenue.show();
 
 
 
         // ==========================================
         // Q3: Streaming window for top products
         // ==========================================
-        Dataset<Row> windowed = null;
+        Dataset<Row> windowed = purchasesStream
+                .withWatermark("timestamp", "10 seconds")
+                .join(topProducts, col("Product").equalTo(col("ProductID")))
+                .groupBy(
+                        window(col("timestamp"), "15 seconds", "5 seconds"),
+                        col("Product"),
+                        col("totalQuantity")
+                )
+                .agg(sum("Quantity").as("streamQuantity"));
+
+        StreamingQuery q3 = windowed
+                .select(
+                        col("window"),
+                        col("Product"),
+                        col("streamQuantity")
+                )
+                .writeStream()
+                .outputMode("update")
+                .format("console")
+                .option("truncate", false)
+                .start();
 
 
 
         // ==========================================
         // Q4: Difference historical vs streaming
         // ==========================================
-        Dataset<Row> diff = null;
+        Dataset<Row> diff = windowed.select(
+                col("window"),
+                col("Product"),
+                col("totalQuantity"),
+                col("streamQuantity"),
+                col("totalQuantity").minus(col("streamQuantity")).as("difference")
+        );
 
+        StreamingQuery q4 = diff
+                .writeStream()
+                .outputMode("update")
+                .format("console")
+                .option("truncate", false)
+                .start();
+
+
+
+        try {
+            spark.streams().awaitAnyTermination();
+        } catch (final StreamingQueryException e) {
+            e.printStackTrace();
+        }
+
+        spark.close();
     }
 }
