@@ -151,8 +151,8 @@ public class NetworkAnalytics38 {
                 );
 
         Dataset<Row> lineStats = q2_1
-                .join(not_q2_2, col("Line"), "left")
-                .withColumn("unreachableStations", col("totalStations").minus(col("reachableStations").or(lit(0))))
+                .join(not_q2_2, "Line", "left")
+                .withColumn("unreachableStations", col("totalStations").minus(coalesce(col("reachableStations"), lit(0))))
                 .select(
                         col("Line"),
                         col("totalStations"),
