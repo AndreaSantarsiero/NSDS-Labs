@@ -200,9 +200,7 @@ public class NetworkAnalytics38 {
                         col("HopsToS00").as("hops"),
                         col("NumPassengers").as("passengers")
                 )
-                .groupBy(col("window"), col("hops"))
                 .agg(
-                        sum("passengers"),
                         count("*").as("numStations")
                 )
                 .withColumn("avgPassengers", col("passengers").divide(count("numStations")));
