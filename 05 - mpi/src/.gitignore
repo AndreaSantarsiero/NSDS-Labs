@@ -1,0 +1,9 @@
+# Ignora tutto
+*
+
+# Non ignorare le sottocartelle
+!*/
+
+# Non ignorare i file .c e il .gitignore
+!*.c
+!.gitignore
