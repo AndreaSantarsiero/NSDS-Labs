@@ -2,7 +2,6 @@
 #include <stdlib.h>
 #include <time.h>
 #include <mpi.h>
-#include <math.h>
 
 /*
  * Group number: 01
