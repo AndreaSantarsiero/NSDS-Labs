@@ -36,12 +36,14 @@ int main(int argc, char **argv) {
     // Variables declaration and initialization
     double *initial_temperatures;
     if(rank == 0){
-        initial_temperatures = (double *) malloc(sizeof(double) * n);
+        initial_temperatures = malloc(sizeof(double) * n);
         for(int i=0; i<n; i++){
             initial_temperatures[i] = initial_condition(i, L);
         }
     }
-    double *t = (double *) malloc(sizeof(double) * (n/size));
+    double *t = malloc(sizeof(double) * (n/size));
+    double *local_payload = malloc(sizeof(double) * 2);
+    double *global_payload = malloc(sizeof(double) * 2);
 
     
     // Set initial conditions
@@ -121,12 +123,17 @@ int main(int argc, char **argv) {
             }
         }
 
-        MPI_Allreduce(&local_max, &global_max, 1, MPI_DOUBLE, MPI_MAX, MPI_COMM_WORLD);
-        MPI_Allreduce(&local_min, &global_min, 1, MPI_DOUBLE, MPI_MIN, MPI_COMM_WORLD);
+        local_payload[0] = local_max;
+        local_payload[1] = - local_min;
+
+        MPI_Allreduce(local_payload, global_payload, 2, MPI_DOUBLE, MPI_MAX, MPI_COMM_WORLD);
+
+        global_max = global_payload[0];
+        global_min = - global_payload[1];
         max_diff = global_max - global_min;
         
         if (rank == 0) {
-            printf("Round: %d\tMin: %f.5\tMax: %f.5\tDiff: %f.5\n", round, global_min, global_max, max_diff);
+            printf("Round: %d\tMin: %.5f\tMax: %.5f\tDiff: %.5f\n", round, global_min, global_max, max_diff);
         }
 
         
@@ -142,6 +149,8 @@ int main(int argc, char **argv) {
         free(initial_temperatures);
     }
     free(t);
+    free(local_payload);
+    free(global_payload);
 
     MPI_Finalize();
     return 0;
