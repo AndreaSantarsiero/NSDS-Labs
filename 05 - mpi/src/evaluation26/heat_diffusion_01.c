@@ -16,7 +16,7 @@
 
 
 // Set DEBUG to 1 to obtain a deterministic matrix and check the correctness of your code
-#define DEBUG 1
+#define DEBUG 0
 
 // Size of the matrix (N x N). It must be a multiple of the number of processes
 const int N = 256;
@@ -125,6 +125,10 @@ int main(int argc, char **argv) {
     for (int it = 1; it <= num_iterations; it++) {
 
         // Implement one iteration of the simulation
+        MPI_Sendrecv(&local[(N/size - 1)*N], N, MPI_DOUBLE, rank_next, 0, prec, N, MPI_DOUBLE, rank_prec, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
+        MPI_Sendrecv(&local[0], N, MPI_DOUBLE, rank_prec, 1, next, N, MPI_DOUBLE, rank_next, 1, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
+
+
         for(int i=0; i<(N/size); i++){
 
             // skipping update of first and last rows of the matrix
@@ -146,11 +150,6 @@ int main(int argc, char **argv) {
             }
         }
         copyArray(local_next, local, N*(N/size));
-
-
-        // sendrecv to exchange prec and next between processes
-        MPI_Sendrecv(&local[(N/size - 1)*N], N, MPI_DOUBLE, rank_next, 0, prec, N, MPI_DOUBLE, rank_prec, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
-        MPI_Sendrecv(&local[0], N, MPI_DOUBLE, rank_prec, 1, next, N, MPI_DOUBLE, rank_next, 1, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
 
 
         if (it % report_every == 0) {
