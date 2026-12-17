@@ -88,7 +88,7 @@ public class NetworkAnalytics38 {
                 .withColumn("HopsToS00", lit(hopsToS00));
 
         Dataset<Row> visitedStations = hops
-                .select(col("StationID")).distinct();
+                .select(col("StationID").as("VisitedID")).distinct();
 
         hops.cache();
         visitedStations.cache();
@@ -107,12 +107,13 @@ public class NetworkAnalytics38 {
             final Dataset<Row> newHops = hops
                     .filter(col("HopsToS00").equalTo(lit(hopsToS00-1)))
                     .join(links, hops.col("StationID").equalTo(links.col("Origin")))
-                    .filter(col("Origin").notEqual(visitedStations.col("StationID")))
+                    .join(visitedStations, col("Destination").equalTo(visitedStations.col("VisitedID")), "left_anti")
                     .select(col("Destination").as("StationID"))
-                    .withColumn("HopsToS00", lit(hopsToS00));
+                    .withColumn("HopsToS00", lit(hopsToS00))
+                    .distinct();
 
             final Dataset<Row> newVisitedStations = newHops
-                    .select(col("StationID")).distinct();
+                    .select(col("StationID").as("VisitedID")).distinct();
 
             newHops.cache();
             newVisitedStations.cache();
@@ -166,12 +167,20 @@ public class NetworkAnalytics38 {
         // ==========================================
         // Q3: Streaming window for hop distances
         // ==========================================
+        Dataset<Row> numStationsPerHops = hops
+                .groupBy(col("HopsToS00"))
+                .agg(count("*").as("numStations"));
+        numStationsPerHops.cache();
+        numStationsPerHops.count();
+
         Dataset<Row> windowed = entriesStream
                 .withWatermark("timestamp", "3600 seconds")
                 .join(hops, "StationID")
+                .join(numStationsPerHops, "HopsToS00")
                 .groupBy(
                         window(col("timestamp"), "20 seconds", "5 seconds"),
-                        col("HopsToS00")
+                        col("HopsToS00"),
+                        col("numStations")
                 )
                 .agg(
                         sum("Passengers").as("NumPassengers")
@@ -198,12 +207,10 @@ public class NetworkAnalytics38 {
                 .select(
                         col("window"),
                         col("HopsToS00").as("hops"),
-                        col("NumPassengers").as("passengers")
+                        col("NumPassengers").as("passengers"),
+                        col("numStations")
                 )
-                .agg(
-                        count("*").as("numStations")
-                )
-                .withColumn("avgPassengers", col("passengers").divide(count("numStations")));
+                .withColumn("avgPassengers", col("passengers").divide(col("numStations")));
 
         StreamingQuery q4 = avgPassengers
         .writeStream()
