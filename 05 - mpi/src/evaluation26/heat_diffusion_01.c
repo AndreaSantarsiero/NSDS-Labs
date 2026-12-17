@@ -155,12 +155,12 @@ int main(int argc, char **argv) {
         if (it % report_every == 0) {
             // Process 0 reports the maximum value and its position (use print_max)
             double local_payload[2];
-            double global_payload[2*(N/size)];
+            double global_payload[2*size];
             double global_max = 0;
             int global_max_index = 0;
 
             local_payload[0] = local[0];
-            local_payload[1] = 0;
+            local_payload[1] = rank * (N/size) * N;
 
             for(int i=1; i < N*(N/size); i++){
                 if(local[i] > local_payload[0]){
@@ -194,6 +194,7 @@ int main(int argc, char **argv) {
         free(fullA);
     }
     free(local);
+    free(local_next);
     free(prec);
     free(next);
     
