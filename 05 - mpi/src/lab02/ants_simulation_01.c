@@ -67,6 +67,16 @@ float compute_nearest_food_source(float ant_pos, float* food_sources, int num_fo
 }
 
 
+void my_sum(void *invec, void *inoutvec, int *len, MPI_Datatype *datatype) {
+    double *in = (double *)invec;
+    double *inout = (double *)inoutvec;
+
+    for (int i = 0; i < *len; i++) {
+        inout[i] += in[i];
+    }
+}
+
+
 
 int main() {
     MPI_Init(NULL, NULL);
@@ -75,6 +85,9 @@ int main() {
     int num_procs;
     MPI_Comm_rank(MPI_COMM_WORLD, &rank);
     MPI_Comm_size(MPI_COMM_WORLD, &num_procs);
+
+    MPI_Op my_sum_op;
+    MPI_Op_create(my_sum, 1, &my_sum_op);
 
     if (num_ants % num_procs != 0) {
         if (rank == 0) printf("The number of ants must be a multiple of the number of processes.\n");
@@ -119,7 +132,7 @@ int main() {
             partial_sum += ants[i];
         }
 
-        MPI_Allreduce(&partial_sum, &sum, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+        MPI_Allreduce(&partial_sum, &sum, 1, MPI_DOUBLE, my_sum_op, MPI_COMM_WORLD);
         center = sum / num_ants;
 
         if (rank == 0) {
@@ -136,6 +149,7 @@ int main() {
     // Free memory
     free(food_sources);
     free(ants);
+    MPI_Op_free(&my_sum_op);
 
     MPI_Finalize();
     return 0;
